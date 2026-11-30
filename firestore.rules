@@ -1,0 +1,189 @@
+rules_version = '2';
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Global default-deny safety net
+    match /{document=**} {
+      allow read, write: if false;
+    }
+
+    // Global hardened primitives
+    function isValidId(id) {
+      return id is string && id.size() >= 1 && id.size() <= 128 && id.matches('^[a-zA-Z0-9_\\-]+$');
+    }
+
+    function incoming() {
+      return request.resource.data;
+    }
+
+    function existing() {
+      return resource.data;
+    }
+
+    function isSignedIn() {
+      return request.auth != null;
+    }
+
+    function isVerifiedUser() {
+      return isSignedIn() && request.auth.token.email_verified == true;
+    }
+
+    function isOwner(userId) {
+      return isSignedIn() && request.auth.uid == userId;
+    }
+
+    function isValidLang(v) {
+      return v is string && v.size() <= 5 && v in ['sv', 'de', 'en', 'es', 'fr', 'nl', 'it'];
+    }
+
+    function isValidColorMode(v) {
+      return v is string && v.size() <= 10 && v in ['light', 'dark'];
+    }
+
+    function isValidVehicle(v) {
+      return v is string && v.size() <= 16 && v in ['caravan', 'motorhome'];
+    }
+
+    function isValidCampType(v) {
+      return v is string && v.size() <= 16 && v in ['overnight', 'extended', 'seasonal'];
+    }
+
+    function isValidSeason(v) {
+      return v is string && v.size() <= 10 && v in ['summer', 'winter'];
+    }
+
+    function isValidSeasonalMode(v) {
+      return v is string && v.size() <= 16 && v in ['visit', 'startEnd'];
+    }
+
+    function isValidPhase(v) {
+      return v is string && v.size() <= 16 && v in ['arrival', 'departure'];
+    }
+
+    function isValidUserState(data) {
+      return data.keys().hasAll([
+          'ownerId', 'lang', 'colorMode', 'vehicle', 'campType', 'season',
+          'seasonalMode', 'phase', 'checkedIds', 'hasPin', 'pinLat', 'pinLng',
+          'pinLabel', 'slalomHighScore', 'createdAt', 'updatedAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'lang', 'colorMode', 'vehicle', 'campType', 'season',
+          'seasonalMode', 'phase', 'checkedIds', 'hasPin', 'pinLat', 'pinLng',
+          'pinLabel', 'slalomHighScore', 'createdAt', 'updatedAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && isValidLang(data.lang)
+        && isValidColorMode(data.colorMode)
+        && isValidVehicle(data.vehicle)
+        && isValidCampType(data.campType)
+        && isValidSeason(data.season)
+        && isValidSeasonalMode(data.seasonalMode)
+        && isValidPhase(data.phase)
+        && data.checkedIds is list
+        && data.checkedIds.size() <= 300
+        && (data.checkedIds.size() == 0 || (data.checkedIds[0] is string && data.checkedIds[0].size() <= 128))
+        && data.hasPin is bool
+        && data.pinLat is number && data.pinLat >= -90 && data.pinLat <= 90
+        && data.pinLng is number && data.pinLng >= -180 && data.pinLng <= 180
+        && data.pinLabel is string && data.pinLabel.size() <= 160
+        && data.slalomHighScore is number && data.slalomHighScore >= 0 && data.slalomHighScore <= 100000
+        && data.createdAt is timestamp
+        && data.updatedAt is timestamp;
+    }
+
+    function isValidCustomItem(data) {
+      return data.keys().hasAll([
+          'ownerId', 'text', 'vehicle', 'campType', 'season',
+          'seasonalMode', 'phase', 'important', 'createdAt'
+        ])
+        && data.keys().hasOnly([
+          'ownerId', 'text', 'vehicle', 'campType', 'season',
+          'seasonalMode', 'phase', 'important', 'createdAt'
+        ])
+        && isValidId(data.ownerId)
+        && data.ownerId == request.auth.uid
+        && data.text is string && data.text.size() >= 1 && data.text.size() <= 200
+        && isValidVehicle(data.vehicle)
+        && isValidCampType(data.campType)
+        && isValidSeason(data.season)
+        && isValidSeasonalMode(data.seasonalMode)
+        && isValidPhase(data.phase)
+        && data.important is bool
+        && data.createdAt is timestamp;
+    }
+
+    match /users/{userId} {
+      allow get: if isSignedIn() && isValidId(userId) && isOwner(userId);
+      allow list: if false;
+
+      allow create: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserState(incoming())
+        && incoming().createdAt == request.time
+        && incoming().updatedAt == request.time;
+
+      allow update: if isVerifiedUser()
+        && isValidId(userId)
+        && isOwner(userId)
+        && isValidUserState(incoming())
+        && incoming().ownerId == existing().ownerId
+        && incoming().createdAt == existing().createdAt
+        && incoming().updatedAt == request.time
+        && (
+          // Action: Sync preferences, checklist state, pin, or slalom high score
+          incoming().diff(existing()).affectedKeys().hasOnly([
+            'lang', 'colorMode', 'vehicle', 'campType', 'season',
+            'seasonalMode', 'phase', 'checkedIds', 'hasPin', 'pinLat',
+            'pinLng', 'pinLabel', 'slalomHighScore', 'updatedAt'
+          ])
+        );
+
+      allow delete: if isVerifiedUser() && isValidId(userId) && isOwner(userId);
+
+      match /customItems/{itemId} {
+        allow get: if isSignedIn()
+          && isValidId(userId)
+          && isValidId(itemId)
+          && isOwner(userId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && get(/databases/$(database)/documents/users/$(userId)).data.ownerId == request.auth.uid;
+
+        allow list: if isSignedIn()
+          && isOwner(userId)
+          && existing().ownerId == request.auth.uid;
+
+        allow create: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(itemId)
+          && isOwner(userId)
+          && isValidCustomItem(incoming())
+          && incoming().createdAt == request.time
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && get(/databases/$(database)/documents/users/$(userId)).data.ownerId == request.auth.uid;
+
+        allow update: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(itemId)
+          && isOwner(userId)
+          && isValidCustomItem(incoming())
+          && incoming().ownerId == existing().ownerId
+          && incoming().createdAt == existing().createdAt
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && get(/databases/$(database)/documents/users/$(userId)).data.ownerId == request.auth.uid
+          && (
+            // Action: Edit custom item text or importance
+            incoming().diff(existing()).affectedKeys().hasOnly(['text', 'important'])
+          );
+
+        allow delete: if isVerifiedUser()
+          && isValidId(userId)
+          && isValidId(itemId)
+          && isOwner(userId)
+          && exists(/databases/$(database)/documents/users/$(userId))
+          && get(/databases/$(database)/documents/users/$(userId)).data.ownerId == request.auth.uid;
+      }
+    }
+  }
+}

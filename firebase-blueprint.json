@@ -1,0 +1,190 @@
+{
+  "entities": {
+    "UserCampingState": {
+      "title": "UserCampingState",
+      "description": "Per-user synced CampingCheck preferences, checked checklist item IDs, saved map pin, and slalom high score.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the user who owns this document."
+        },
+        "lang": {
+          "type": "string",
+          "enum": ["sv", "de", "en", "es", "fr", "nl", "it"],
+          "maxLength": 5,
+          "description": "Selected UI language code."
+        },
+        "colorMode": {
+          "type": "string",
+          "enum": ["light", "dark"],
+          "maxLength": 10,
+          "description": "Selected light or dark appearance."
+        },
+        "vehicle": {
+          "type": "string",
+          "enum": ["caravan", "motorhome"],
+          "maxLength": 16,
+          "description": "Selected vehicle type."
+        },
+        "campType": {
+          "type": "string",
+          "enum": ["overnight", "extended", "seasonal"],
+          "maxLength": 16,
+          "description": "Selected camping duration/type."
+        },
+        "season": {
+          "type": "string",
+          "enum": ["summer", "winter"],
+          "maxLength": 10,
+          "description": "Selected season theme."
+        },
+        "seasonalMode": {
+          "type": "string",
+          "enum": ["visit", "startEnd"],
+          "maxLength": 16,
+          "description": "Selected seasonal pitch mode."
+        },
+        "phase": {
+          "type": "string",
+          "enum": ["arrival", "departure"],
+          "maxLength": 16,
+          "description": "Selected arrival or departure phase."
+        },
+        "checkedIds": {
+          "type": "array",
+          "description": "Bounded list (max 300) of checked checklist item IDs."
+        },
+        "hasPin": {
+          "type": "boolean",
+          "description": "Whether the user has saved a custom campsite map pin."
+        },
+        "pinLat": {
+          "type": "number",
+          "description": "Latitude of the saved campsite pin (-90 to 90)."
+        },
+        "pinLng": {
+          "type": "number",
+          "description": "Longitude of the saved campsite pin (-180 to 180)."
+        },
+        "pinLabel": {
+          "type": "string",
+          "maxLength": 160,
+          "description": "Custom label for the saved campsite pin."
+        },
+        "slalomHighScore": {
+          "type": "number",
+          "description": "Best score achieved in Camping Slalom (0 to 100000)."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the document was created."
+        },
+        "updatedAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp of the latest sync."
+        }
+      },
+      "required": [
+        "ownerId",
+        "lang",
+        "colorMode",
+        "vehicle",
+        "campType",
+        "season",
+        "seasonalMode",
+        "phase",
+        "checkedIds",
+        "hasPin",
+        "pinLat",
+        "pinLng",
+        "pinLabel",
+        "slalomHighScore",
+        "createdAt",
+        "updatedAt"
+      ]
+    },
+    "CustomChecklistItem": {
+      "title": "CustomChecklistItem",
+      "description": "A user-created custom checklist item bound to a specific vehicle, camping type, season, seasonal mode, and phase.",
+      "type": "object",
+      "properties": {
+        "ownerId": {
+          "type": "string",
+          "maxLength": 128,
+          "pattern": "^[a-zA-Z0-9_\\-]+$",
+          "description": "Firebase Auth UID of the item owner."
+        },
+        "text": {
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 200,
+          "description": "The custom checklist task label."
+        },
+        "vehicle": {
+          "type": "string",
+          "enum": ["caravan", "motorhome"],
+          "maxLength": 16
+        },
+        "campType": {
+          "type": "string",
+          "enum": ["overnight", "extended", "seasonal"],
+          "maxLength": 16
+        },
+        "season": {
+          "type": "string",
+          "enum": ["summer", "winter"],
+          "maxLength": 10
+        },
+        "seasonalMode": {
+          "type": "string",
+          "enum": ["visit", "startEnd"],
+          "maxLength": 16
+        },
+        "phase": {
+          "type": "string",
+          "enum": ["arrival", "departure"],
+          "maxLength": 16
+        },
+        "important": {
+          "type": "boolean",
+          "description": "Whether the custom item is marked important."
+        },
+        "createdAt": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Server timestamp when the custom item was created."
+        }
+      },
+      "required": [
+        "ownerId",
+        "text",
+        "vehicle",
+        "campType",
+        "season",
+        "seasonalMode",
+        "phase",
+        "important",
+        "createdAt"
+      ]
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": {
+        "$ref": "#/entities/UserCampingState"
+      },
+      "description": "Stores each signed-in user's CampingCheck preferences, checked item IDs, saved map pin, and slalom high score."
+    },
+    "/users/{userId}/customItems/{itemId}": {
+      "schema": {
+        "$ref": "#/entities/CustomChecklistItem"
+      },
+      "description": "Subcollection storing user-created custom checklist items."
+    }
+  }
+}

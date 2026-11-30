@@ -1,0 +1,6 @@
+{
+  "name": "CampingCheck",
+  "description": "Smarta avfärds- och ankomstkontroller till och från camping, ställplats & övernattningsplats för husvagn och husbil året runt, plus minispelet Camping Slalom.",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
